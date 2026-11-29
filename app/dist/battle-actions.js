@@ -1,6 +1,8 @@
 // Silvengard · ações do token no tabuleiro: ataques, multiataque, magias, itens, efeitos, testes e dados.
 import * as D from './dice-core.js?v=6';
 import * as C from './combat-core.js?v=6';
+import * as SC from './scene-core.js?v=7';
+import * as DU from './duration-core.js?v=7';
 
 const LOG_KEY = 'silvengard-battlelog-v1';
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -10,7 +12,7 @@ const TYPE_PT = {acid: 'ácido', bludgeoning: 'contundente', cold: 'frio', fire:
 const SKILL_OPT = [['str', 'Força'], ['dex', 'Destreza'], ['con', 'Constituição'], ['int', 'Inteligência'], ['wis', 'Sabedoria'], ['cha', 'Carisma']];
 
 export function createActions(api) {
-  const {wrap, logBox, characters, toast, getTokens, getSelected, selectToken, save, redraw, rerenderSelected, getTemplate, clearTemplate, getMonsters, distanceFt, armArea} = api;
+  const {wrap, logBox, characters, toast, getTokens, getSelected, selectToken, save, redraw, rerenderSelected, getTemplate, clearTemplate, getMonsters, distanceFt, armArea, getScene = () => null} = api;
   let log = [];
   try { log = JSON.parse(localStorage.getItem(LOG_KEY) || '[]'); } catch { log = []; }
   const st = {targets: [], pending: null, session: null, menu: null, mode: 'normal', opts: {sneak: false, twoHands: false, power: false}, floaters: [], smites: {}, nextId: 1};
@@ -51,7 +53,8 @@ export function createActions(api) {
 
   /* ---------- estado do token ---------- */
   function initToken(token) {
-    token.conditions ||= []; token.effects ||= []; token.tempHp ??= 0; token.used ||= {action: false, bonus: false, reaction: false};
+    token.conditions ||= []; token.effects ||= []; token.timers ||= []; token.tempHp ??= 0; token.used ||= {action: false, bonus: false, reaction: false};
+    if (!token.senses) { const s0 = sheetOf(token), m0 = monsterOf(token); token.senses = SC.parseSenses(s0 ? [s0.senses, (s0.features || []).map((f) => `${f.name} ${f.description || ''}`).join(' ')].join(' ') : (m0?.senses || '')); }
     if (token.kind === 'character') {
       const s = sheetOf(token); if (s) { token.ac = s.ac; token.tempHp = num(s.hp?.temp); token.conditions = token.conditions.length ? token.conditions : [...new Set((s.conditions || []).map((c) => String(c).toLowerCase()).filter((c) => c in C.CONDITIONS))]; }
     } else {
@@ -68,6 +71,7 @@ export function createActions(api) {
     if (!token) return;
     initToken(token); token.used = {action: false, bonus: false, reaction: false};
     token.effects = token.effects.filter((e) => e !== 'help'); token.conditions = token.conditions.filter((c) => c !== 'dodging');
+    for (const x of DU.tickStartOfTurn(tokens(), token)) { addLog({title: `${x.timer.label} terminou`, actor: nameOf(x.token), lines: [`O efeito de ${esc(nameOf(token))} chegou ao fim.`]}); pushSheet(x.token); }
     st.session = null; st.pending = null;
     if (token.kind === 'monster') {
       if (token.legendary != null && (monsterOf(token)?.legendaryActions || []).length) token.legendary = 3;
@@ -116,6 +120,7 @@ export function createActions(api) {
   }
   function breakConcentration(token) {
     for (const ap of token.concentration?.applied || []) { const t = byId(ap.id); if (t) { t.effects = (t.effects || []).filter((e) => e !== ap.effect); t.conditions = (t.conditions || []).filter((c) => !(ap.cond || []).includes(c)); } }
+    for (const x of DU.dropFromSource(tokens(), token.id)) pushSheet(x.token);
     token.concentration = null; save();
   }
   function concentrationCheck(token, dmg) {
@@ -123,6 +128,27 @@ export function createActions(api) {
     const msg = `Concentração (${esc(token.concentration.name)}): CON ${dieChip(r.used, r.used)} ${sg(mod)} = ${total} vs CD ${dc} → ${ok ? '<b class="good">mantém</b>' : '<b class="bad">perde</b>'}`;
     if (!ok) breakConcentration(token);
     return msg;
+  }
+
+  /* ---------- durações ---------- */
+  function applyStatus(token, o) { const t = DU.startTimer(token, o); if (o.fromConcentration) t.fromConcentration = true; if (token.kind === 'character') pushSheet(token); return t; }
+  const roundsInput = () => { const v = Number(wrap.querySelector('#bbRounds')?.value); return v > 0 ? Math.floor(v) : null; };
+  function badges(token) {
+    const out = [], timers = token.timers || [], keys = new Set(timers.map((t) => t.kind + t.key));
+    if (token.concentration) out.push(`<span class="bbBadge conc" title="Concentração">◎ ${esc(token.concentration.name)}</span>`);
+    for (const t of timers) out.push(`<span class="bbBadge">${esc(DU.timerText(t))}</span>`);
+    for (const c of token.conditions || []) if (!keys.has('condition' + c)) out.push(`<span class="bbBadge">${C.CONDITION_ICON[c] || ''} ${esc(C.CONDITIONS[c] || c)}</span>`);
+    for (const e of token.effects || []) if (!keys.has('effect' + e)) out.push(`<span class="bbBadge">◆ ${esc(D.EFFECTS[e]?.label || e)}</span>`);
+    return out.join('');
+  }
+  function onTurnEnd(token) {
+    if (!token) return;
+    for (const timer of DU.pendingEndSaves(token)) {
+      const s = saveRoll(token, timer.saveEnd.ability, timer.saveEnd.dc, {spell: true});
+      if (s.ok) { DU.endTimer(token, timer); addLog({title: `${timer.label}: salvaguarda`, actor: nameOf(token), lines: [s.text, '<b class="good">Efeito encerrado.</b>']}); }
+      else addLog({title: `${timer.label}: salvaguarda`, actor: nameOf(token), lines: [s.text, 'O efeito continua.']});
+    }
+    pushSheet(token); save();
   }
 
   /* ---------- ataques ---------- */
@@ -136,16 +162,18 @@ export function createActions(api) {
   function performAttack(attacker, target, atk, label = '') {
     initToken(attacker); initToken(target);
     const ctx = attackContext(attacker, target, atk), warn = [];
+    const sc = getScene(); let coverBonus = 0, coverTxt = '';
+    if (sc) { const cv = SC.coverBetween(sc, tokens(), attacker, target); if (cv.level === 'total') { toast(`${nameOf(target)}: cobertura total, sem linha de ataque.`, true); return null; } coverBonus = cv.acBonus; coverTxt = cv.label; const vm = SC.visionMods(sc, tokens(), attacker, target); ctx.auto.adv.push(...vm.adv); ctx.auto.dis.push(...vm.dis); ctx.auto.mode = D.netMode(ctx.auto.adv, ctx.auto.dis); }
     const reach = ranged => ranged ? (atk.range || 0) : (atk.reach || 5);
     if (!atk.ranged && ctx.dist > reach(false)) warn.push(`fora de alcance (${ctx.dist} pés, alcance ${reach(false)})`);
     let mode = ctx.auto.mode;
     if (atk.ranged && atk.range && ctx.dist > atk.range) { if (atk.longRange && ctx.dist > atk.longRange) warn.push(`além do alcance máximo (${atk.longRange} pés)`); else if (mode === 'adv') mode = 'normal'; else mode = 'dis'; ctx.auto.dis.push('Alcance longo'); }
     let toHit = atk.toHit + (st.opts.power && attacker.kind === 'character' ? -5 : 0);
-    const ac = D.effectiveAc(target);
+    const ac = D.effectiveAc(target) + coverBonus;
     const roll = D.rollAttack({toHit, mode, bonusDice: ctx.dice, ac, autoCrit: ctx.auto.autoCrit});
     const lines = [];
     const modeTxt = [...ctx.auto.adv.map((x) => `+ ${esc(x)}`), ...ctx.auto.dis.map((x) => `− ${esc(x)}`)].join(' · ');
-    lines.push(`d20 ${roll.d20.rolls.map((r) => dieChip(r, r)).join(' ')}${mode !== 'normal' ? ` (${mode === 'adv' ? 'vantagem' : 'desvantagem'})` : ''} ${sg(toHit)}${roll.extras.map((e) => ` ${e.total >= 0 ? '+' : '−'}${Math.abs(e.total)} (${esc(e.expr)})`).join('')} = <b>${roll.total}</b> vs CA ${ac} → ${roll.hit ? `<b class="good">${roll.crit ? 'CRÍTICO' : 'ACERTO'}</b>` : `<b class="bad">${roll.nat1 ? 'ERRO CRÍTICO' : 'ERROU'}</b>`}`);
+    lines.push(`d20 ${roll.d20.rolls.map((r) => dieChip(r, r)).join(' ')}${mode !== 'normal' ? ` (${mode === 'adv' ? 'vantagem' : 'desvantagem'})` : ''} ${sg(toHit)}${roll.extras.map((e) => ` ${e.total >= 0 ? '+' : '−'}${Math.abs(e.total)} (${esc(e.expr)})`).join('')} = <b>${roll.total}</b> vs CA ${ac}${coverBonus ? ' (+' + coverBonus + ' ' + coverTxt + ')' : ''} → ${roll.hit ? `<b class="good">${roll.crit ? 'CRÍTICO' : 'ACERTO'}</b>` : `<b class="bad">${roll.nat1 ? 'ERRO CRÍTICO' : 'ERROU'}</b>`}`);
     if (modeTxt) lines.push(`<small>${modeTxt}</small>`);
     if (warn.length) lines.push(`<small class="warnTxt">⚠ ${warn.join('; ')}</small>`);
     let smite = [];
@@ -192,7 +220,7 @@ export function createActions(api) {
   }
 
   /* ---------- salvaguardas e áreas ---------- */
-  function saveRoll(target, ability, dc, {spell = false, bonusKey = 'saveDice'} = {}) {
+  function saveRoll(target, ability, dc, {spell = false, bonusKey = 'saveDice', from = null} = {}) {
     initToken(target);
     const adv = [], dis = [], tc = new Set(target.conditions || []);
     const autoFail = ['str', 'dex'].includes(ability) && ['paralyzed', 'stunned', 'unconscious', 'petrified'].some((c) => tc.has(c));
@@ -202,24 +230,26 @@ export function createActions(api) {
     const mode = D.netMode(adv, dis), mod = saveModOf(target, ability), r = D.rollD20({mode});
     let total = r.used + mod; const extra = [];
     for (const e of target.effects || []) { const d = D.EFFECTS[e]?.[bonusKey]; if (d) { const x = D.rollExpr(d); total += x.total; extra.push(`${x.total >= 0 ? '+' : '−'}${Math.abs(x.total)} (${esc(D.EFFECTS[e].label)})`); } }
+    let coverNote = '';
+    if (ability === 'dex' && from && getScene()) { const cv = SC.coverBetween(getScene(), tokens(), from, target); if (cv.acBonus && cv.level !== 'total') { total += cv.acBonus; coverNote = ` +${cv.acBonus} (${cv.label})`; } }
     const ok = !autoFail && total >= dc;
-    return {ok, total, d20: r, mod, extra, autoFail, mode, text: `${esc(nameOf(target))}: ${C.ABILITY_PT[ability]} ${r.rolls.map((x) => dieChip(x, x)).join(' ')} ${sg(mod)}${extra.length ? ' ' + extra.join(' ') : ''} = ${total} vs CD ${dc} → ${autoFail ? '<b class="bad">falha automática</b>' : ok ? '<b class="good">passa</b>' : '<b class="bad">falha</b>'}`};
+    return {ok, total, d20: r, mod, extra, autoFail, mode, text: `${esc(nameOf(target))}: ${C.ABILITY_PT[ability]} ${r.rolls.map((x) => dieChip(x, x)).join(' ')} ${sg(mod)}${extra.length ? ' ' + extra.join(' ') : ''}${coverNote} = ${total} vs CD ${dc} → ${autoFail ? '<b class="bad">falha automática</b>' : ok ? '<b class="good">passa</b>' : '<b class="bad">falha</b>'}`};
   }
-  function resolveSaveEffect(source, list, {dc, ability, half, damage = [], cond = [], effect = null, label, spell = false, magical = true, concentrate = null}) {
+  function resolveSaveEffect(source, list, {dc, ability, half, damage = [], cond = [], effect = null, label, spell = false, magical = true, concentrate = null, rounds = null, saveEnd = null}) {
     const lines = [];
     let rolled = null;
     if (damage.length) rolled = D.rollDamage(damage, {});
     if (rolled) lines.push(`Dano base: ${rolled.parts.map((p) => `${esc(p.text)} = ${p.total} ${esc(TYPE_PT[p.type] || p.type)}`).join(' + ')} · CD ${dc} ${C.ABILITY_PT[ability]}${half ? ' (metade se passar)' : ''}`);
     for (const t of list) {
-      const s = saveRoll(t, ability, dc, {spell});
+      const s = saveRoll(t, ability, dc, {spell, from: source});
       lines.push(s.text);
       if (rolled) {
         const parts = rolled.parts.map((p) => ({...p, total: s.ok ? (half ? Math.floor(p.total / 2) : 0) : p.total}));
         if (parts.some((p) => p.total > 0)) lines.push(...dealDamage(t, parts, {magical}).lines);
       }
       if (!s.ok) {
-        if (cond.length) { t.conditions = [...new Set([...(t.conditions || []), ...cond])]; lines.push(`<small>${esc(nameOf(t))}: ${cond.map((c) => C.CONDITIONS[c] || c).join(', ')}</small>`); concentrate?.applied.push({id: t.id, cond}); pushSheet(t); }
-        if (effect) { t.effects = [...new Set([...(t.effects || []), effect])]; concentrate?.applied.push({id: t.id, effect}); }
+        if (cond.length) { for (const c of cond) applyStatus(t, {kind: 'condition', key: c, label: C.CONDITIONS[c] || c, rounds, source: source.id, saveEnd: saveEnd ? {...saveEnd} : null, fromConcentration: !!concentrate}); lines.push(`<small>${esc(nameOf(t))}: ${cond.map((c) => C.CONDITIONS[c] || c).join(', ')}${rounds ? ` (${rounds} rodadas)` : ''}${saveEnd ? ' · repete a salvaguarda no fim do turno' : ''}</small>`); concentrate?.applied.push({id: t.id, cond}); pushSheet(t); }
+        if (effect) { applyStatus(t, {kind: 'effect', key: effect, label: D.EFFECTS[effect]?.label || effect, rounds, source: source.id, fromConcentration: !!concentrate}); concentrate?.applied.push({id: t.id, effect}); }
       }
     }
     addLog({title: label, actor: nameOf(source), lines});
@@ -235,6 +265,7 @@ export function createActions(api) {
     const sheet = sheetOf(token); if (!sheet) return;
     const castLevel = spell.level === 0 ? 0 : slot.level;
     const caster = C.casterFor(sheet, spell), p = C.parseSpell(spell, {castLevel, charLevel: levelOf(token)});
+    const durRounds = DU.parseDurationRounds(spell.duration);
     if (spell.level > 0 && !characters.spendSlot?.(token.sheetId, slot.level, slot.kind)) return toast('Sem espaço de magia desse nível.', true);
     if (p.concentration) { if (token.concentration) { addLog({title: `Concentração encerrada: ${token.concentration.name}`, actor: nameOf(token), lines: ['Nova magia de concentração.']}); breakConcentration(token); } token.concentration = {name: spell.name, applied: []}; }
     const tpl = getTemplate();
@@ -252,7 +283,7 @@ export function createActions(api) {
     } else if (p.kind === 'save' && p.save) {
       if (!list.length) { toast('Escolha alvos (clique direito, Shift para vários) ou posicione a área.', true); if (spell.level > 0) characters.refundSlot?.(token.sheetId, slot.level, slot.kind); token.concentration = null; return; }
       const cond = p.fx?.cond || [], effect = p.fx?.effect || null;
-      resolveSaveEffect(token, list, {dc: caster.dc, ability: p.save.ability, half: p.save.half, damage: p.damage, cond, effect, label: `${title} · CD ${caster.dc}`, spell: true, concentrate: token.concentration});
+      resolveSaveEffect(token, list, {dc: caster.dc, ability: p.save.ability, half: p.save.half, damage: p.damage, cond, effect, label: `${title} · CD ${caster.dc}`, spell: true, concentrate: token.concentration, rounds: durRounds, saveEnd: DU.hasSaveEnd(spell.description) ? {ability: p.save.ability, dc: caster.dc} : null});
       if (tpl) clearTemplate();
     } else if (p.kind === 'heal') {
       for (const t of list) lines.push(healToken(t, D.rollExpr(p.heal.expr + (p.heal.addMod ? sg(caster.mod) : '')).total));
@@ -263,8 +294,8 @@ export function createActions(api) {
       for (const t of list) lines.push(...dealDamage(t, dmg.parts, {}).lines); addLog({title, actor: nameOf(token), lines});
     } else {
       const fx = p.fx, who = fx?.self ? [token] : list.length ? list : [token];
-      if (fx?.effect) for (const t of who) { t.effects = [...new Set([...(t.effects || []), fx.effect])]; token.concentration?.applied.push({id: t.id, effect: fx.effect}); lines.push(`${esc(nameOf(t))}: ${esc(D.EFFECTS[fx.effect].label)}`); }
-      if (fx?.cond) for (const t of who) { t.conditions = [...new Set([...(t.conditions || []), ...fx.cond])]; token.concentration?.applied.push({id: t.id, cond: fx.cond}); lines.push(`${esc(nameOf(t))}: ${fx.cond.map((c) => C.CONDITIONS[c]).join(', ')}`); }
+      if (fx?.effect) for (const t of who) { applyStatus(t, {kind: 'effect', key: fx.effect, label: D.EFFECTS[fx.effect].label, rounds: durRounds, source: token.id, fromConcentration: !!token.concentration}); token.concentration?.applied.push({id: t.id, effect: fx.effect}); lines.push(`${esc(nameOf(t))}: ${esc(D.EFFECTS[fx.effect].label)}${durRounds ? ` (${durRounds} rodadas)` : ''}`); }
+      if (fx?.cond) for (const t of who) { for (const c of fx.cond) applyStatus(t, {kind: 'condition', key: c, label: C.CONDITIONS[c], rounds: durRounds, source: token.id, fromConcentration: !!token.concentration}); token.concentration?.applied.push({id: t.id, cond: fx.cond}); lines.push(`${esc(nameOf(t))}: ${fx.cond.map((c) => C.CONDITIONS[c]).join(', ')}`); }
       if (fx?.note) lines.push(esc(fx.note));
       if (!lines.length) lines.push(`<small>${esc(String(spell.description || '').slice(0, 220))}…</small>`);
       addLog({title, actor: nameOf(token), lines});
@@ -328,10 +359,10 @@ export function createActions(api) {
   function runNext() {
     const s = st.session; if (!s) return; const token = byId(s.tokenId); const t = targets()[0];
     if (!t) { st.pending = {kind: 'sequence'}; hint('Clique direito no alvo (ou clique nele) para o ataque.'); renderBar(getSelected()); return; }
-    const atk = s.queue[s.done]; performAttack(token, t, atk, s.total > 1 ? `${s.done + 1}/${s.total}` : ''); s.done += 1;
+    const atk = s.queue[s.done]; const res = performAttack(token, t, atk, s.total > 1 ? `${s.done + 1}/${s.total}` : ''); if (res === null) return; s.done += 1;
     if (s.done >= s.total) { st.session = null; token.used.action = true; if (token.kind === 'character') st.opts = {...st.opts, sneak: false}; save(); } renderBar(getSelected());
   }
-  function runAll() { const s = st.session; if (!s) return; if (!targets()[0]) return toast('Escolha um alvo primeiro (clique direito no token).', true); while (st.session) runNext(); }
+  function runAll() { const s = st.session; if (!s) return; if (!targets()[0]) return toast('Escolha um alvo primeiro (clique direito no token).', true); let guard = 0; while (st.session && guard++ < 20) runNext(); }
   function hint(text) { const h = wrap.querySelector('#bbHint'); if (h) { h.textContent = text; h.hidden = !text; } }
 
   /* ---------- alvo ---------- */
@@ -415,7 +446,7 @@ export function createActions(api) {
       if (sheet) html += `<div class="bbMenuHead">Perícias</div><div class="bbMenuSkills">${(sheet.skills || []).map((s, i) => `<button data-act="sk:${i}">${esc(s.name || s.key)} ${sg(s.total)}</button>`).join('')}</div>`;
       html += `<div class="bbMenuHead">Outros</div><div class="bbMenuPair"><button data-act="ini">Iniciativa</button><button data-act="rt:wis">Percepção</button></div>`;
     } else if (kind === 'fx') {
-      html += `<div class="bbMenuHead">Condições</div><div class="bbChips">${Object.entries(C.CONDITIONS).map(([k, n]) => `<button data-act="cd:${k}" class="${token.conditions.includes(k) ? 'on' : ''}">${C.CONDITION_ICON[k]} ${n}</button>`).join('')}</div><div class="bbMenuHead">Efeitos</div><div class="bbChips">${Object.entries(D.EFFECTS).map(([k, e]) => `<button data-act="ef:${k}" class="${token.effects.includes(k) ? 'on' : ''}">${esc(e.label)}</button>`).join('')}</div>${token.concentration ? `<div class="bbMenuNote">Concentrando: <b>${esc(token.concentration.name)}</b> <button data-act="dropconc">encerrar</button></div>` : ''}`;
+      html += `<label class="bbMenuNote">Duração (rodadas) <input id="bbRounds" type="number" min="1" placeholder="∞" style="width:64px"></label><div class="bbMenuHead">Condições</div><div class="bbChips">${Object.entries(C.CONDITIONS).map(([k, n]) => `<button data-act="cd:${k}" class="${token.conditions.includes(k) ? 'on' : ''}">${C.CONDITION_ICON[k]} ${n}</button>`).join('')}</div><div class="bbMenuHead">Efeitos</div><div class="bbChips">${Object.entries(D.EFFECTS).map(([k, e]) => `<button data-act="ef:${k}" class="${token.effects.includes(k) ? 'on' : ''}">${esc(e.label)}</button>`).join('')}</div>${token.concentration ? `<div class="bbMenuNote">Concentrando: <b>${esc(token.concentration.name)}</b> <button data-act="dropconc">encerrar</button></div>` : ''}`;
     }
     menu.innerHTML = html || '<p class="charMuted">Nada disponível.</p>'; menu.hidden = false;
   }
@@ -462,8 +493,8 @@ export function createActions(api) {
     if (id.startsWith('sk:') && sheet) { const s = sheet.skills[Number(id.slice(3))]; return rollCheck(token, s.name || s.key, s.total); }
     if (id === 'rt:wis') return rollCheck(token, 'Percepção', sheet ? num(sheet.skills?.find((s) => s.key === 'perception')?.total) : modOf(token, 'wis'));
     if (id === 'ini') return rollCheck(token, 'Iniciativa', num(token.initiativeBonus));
-    if (id.startsWith('cd:')) { const k = id.slice(3); token.conditions = token.conditions.includes(k) ? token.conditions.filter((c) => c !== k) : [...token.conditions, k]; pushSheet(token); save(); redraw(); return renderMenu(token); }
-    if (id.startsWith('ef:')) { const k = id.slice(3); token.effects = token.effects.includes(k) ? token.effects.filter((c) => c !== k) : [...token.effects, k]; save(); redraw(); rerenderSelected(); return renderMenu(token); }
+    if (id.startsWith('cd:')) { const k = id.slice(3); if (token.conditions.includes(k)) { token.timers = (token.timers || []).filter((t) => !(t.kind === 'condition' && t.key === k)); token.conditions = token.conditions.filter((c) => c !== k); } else applyStatus(token, {kind: 'condition', key: k, label: C.CONDITIONS[k] || k, rounds: roundsInput(), source: token.id}); pushSheet(token); save(); redraw(); return renderMenu(token); }
+    if (id.startsWith('ef:')) { const k = id.slice(3); if (token.effects.includes(k)) { token.timers = (token.timers || []).filter((t) => !(t.kind === 'effect' && t.key === k)); token.effects = token.effects.filter((c) => c !== k); } else applyStatus(token, {kind: 'effect', key: k, label: D.EFFECTS[k]?.label || k, rounds: roundsInput(), source: token.id}); save(); redraw(); rerenderSelected(); return renderMenu(token); }
   }
   logBox?.addEventListener('click', (e) => { const b = e.target.closest('[data-smite]'); if (b) { const [id, lv] = b.dataset.smite.split(':').map(Number); smiteNow(id, lv); } });
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && (st.pending || st.menu)) cancel(); });
@@ -512,5 +543,5 @@ export function createActions(api) {
   }
 
   renderLog();
-  return {initToken, onTurnStart, render: renderBar, isTargeting, pickTarget, setTarget, drawOverlay, mountDice, cancel, cleanup: () => { cancel(); st.targets = []; }, getTargets: targets};
+  return {initToken, onTurnStart, onTurnEnd, badges, render: renderBar, isTargeting, pickTarget, setTarget, drawOverlay, mountDice, cancel, cleanup: () => { cancel(); st.targets = []; }, getTargets: targets};
 }

@@ -17,8 +17,8 @@ export function urbanTerraceHeight(terraces,x,z){
  let h=0;
  for(const t of terraces){
   const rx=(x-t.x)/Math.max(4,t.radiusM),rz=(z-t.z)/Math.max(4,t.radiusM),d=Math.hypot(rx,rz);
-  if(d>=1.3)continue;
-  const elev=t.heightM*(1-smooth(.40,1.3,d));
+  if(d>=(t.falloffTo??1.3))continue;
+  const elev=t.heightM*(1-smooth(t.flatTo??.40,t.falloffTo??1.3,d));
   h=Math.max(h,elev);
  }
  return h;

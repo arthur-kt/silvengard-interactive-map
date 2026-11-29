@@ -1,0 +1,25 @@
+{
+  "name": "Silvengard Atlas Elucitor Urban Upgrade v24",
+  "baseZip": "silvengard-interactive-map.zip",
+  "scope": "local-view-city-7",
+  "date": "2026-11-16",
+  "changed": {
+    "app/dist/app.js": "alterado",
+    "app/dist/city-plan-preview.js": "alterado",
+    "app/dist/index.html": "alterado",
+    "app/dist/local-field.js": "alterado",
+    "app/dist/monuments-v22.js": "alterado",
+    "app/dist/monuments-v24.js": "novo",
+    "app/dist/street.js": "alterado",
+    "app/dist/town.js": "alterado",
+    "app/dist/urban-v21-fabric.js": "alterado",
+    "app/dist/urban-v22-core.js": "alterado",
+    "app/dist/urban-v23-core.js": "alterado",
+    "app/dist/urban-v24-core.js": "novo"
+  },
+  "unchangedData": [
+    "app/dist/world.json",
+    "app/dist/city-blueprints.json",
+    "app/dist/history-archive.json"
+  ]
+}

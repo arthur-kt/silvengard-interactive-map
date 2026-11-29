@@ -125,6 +125,31 @@ export function drawCityPlan(canvas,{lay,site,field,blueprint}){
    ctx.beginPath();ctx.arc(cv(u),cz(v),clamp(unit*3,2.5,7),0,TAU);ctx.fillStyle='#4e4132';ctx.fill();
   }
  }
+ // V24: os recintos do atlas 3D substituem a muralha circular genérica na planta.
+ if(lay.v24?.id===7){
+  const q=lay.v24,R=q.outerR,ang=q.port;
+  ctx.beginPath();
+  for(let i=0;i<=20;i++){
+   const a=2*Math.PI*(i%20)/20+ang+.055;
+   const d=Math.atan2(Math.sin(a-ang),Math.cos(a-ang));
+   const r=R*(1+.048*Math.cos(4*a-.3)+.035*Math.cos(7*a+.4)+.045*Math.exp(-d*d/.12));
+   if(i===0)ctx.moveTo(cv(Math.cos(a)*r),cz(Math.sin(a)*r));
+   else ctx.lineTo(cv(Math.cos(a)*r),cz(Math.sin(a)*r));
+  }
+  ctx.lineWidth=clamp(unit*2.6,2.4,7);ctx.strokeStyle='#4c5047';ctx.stroke();
+  const palace=q.palace,rad=-(q.palaceRot),co=Math.cos(rad),si=Math.sin(rad);
+  ctx.save();ctx.translate(cv(palace.u),cz(palace.v));ctx.rotate(-rad);
+  ctx.strokeStyle='#695d4a';ctx.lineWidth=3;
+  ctx.strokeRect(-183/M*unit,-144/M*unit,366/M*unit,288/M*unit);ctx.restore();
+  const high={u:Math.cos(q.far)*q.R*.19,v:Math.sin(q.far)*q.R*.19};
+  ctx.save();ctx.translate(cv(high.u),cz(high.v));ctx.rotate(-rad);
+  ctx.strokeStyle='#91816b';ctx.lineWidth=1.8;
+  ctx.strokeRect(-118/M*unit,-154/M*unit,236/M*unit,308/M*unit);ctx.restore();
+  ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillStyle='#5a4b3b';
+  ctx.fillText('CIDADE ALTA',cv(high.u),cz(high.v)+12);
+  ctx.fillText('CATEDRAL DE MÁTILLA',cv(q.cathedral.u),cz(q.cathedral.v)-q.cathedral.r*unit-8);
+  ctx.fillText('GRANDE PORTO',cv(Math.cos(ang)*q.R*.76),cz(Math.sin(ang)*q.R*.76));
+ }
  if(f==='ruins'){
   const rand=rand32(blueprint?.seed||123);
   for(let i=0;i<65;i++){const a=rand()*TAU,r=Math.sqrt(rand())*lay.Rt*.88,u=Math.cos(a)*r,v=Math.sin(a)*r;

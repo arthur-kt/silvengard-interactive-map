@@ -2,6 +2,7 @@
 // Loads original GLB files only in enterAt(), with a culture-compatible fallback.
 import * as THREE from 'three';
 import {loadCityGLB21} from './city-glb-v21.js';
+import {loadExternalCatalogV25,chooseExternalTreesV25,instantiateExternalTreesV25} from './city-external-v25.js';
 import {M_PER_UNIT as M} from './local-field.js?v=81';
 const SELECTION={
  1:['oak-old','blossom','birch','cypress','willow'],
@@ -39,9 +40,13 @@ function fallbackTree(){
  */
 export async function mountPilotForestV21({cityId,field,site,blocked,pathAt,anchors=[],seed=1,signal,onProgress}={}){
  let selected=SELECTION[Number(cityId)];if(!selected)return null;
+ const externalCatalog=await loadExternalCatalogV25({signal});
  let manifestError=null;
  try{const cityProfile=await getManifest(cityId,signal);selected=cityProfile.species;}
  catch(e){if(signal?.aborted)throw e;manifestError=String(e.message||e);console.warn('[v21] Usando o catálogo de bioma embutido:',manifestError);}
+ const externalRecords=chooseExternalTreesV25(externalCatalog,cityId);
+ const byPath=new Map(externalRecords.map(x=>[x.path,x]));
+ if(externalRecords.length>=3)selected=externalRecords.map(x=>x.path);
  const rand=randFor((seed|0)^Math.imul(Number(cityId),7919)),R=site.cityR;
  const rad=Math.min(2350,Math.max(1260,R*1.75));
  const trees=new Map(selected.map(name=>[name,[]]));
@@ -68,9 +73,23 @@ export async function mountPilotForestV21({cityId,field,site,blocked,pathAt,anch
   trees.get(name).push([x,z,range(.75,1.55,rand),range(0,6.283,rand)]);placed++;
  }
  const group=new THREE.Group();group.name='v21 · bosque GLB cultural';group.userData={cityId,version:21};
- const report={version:21,cityId,newTrees:0,legacyTrees:0,glbTrees:0,fallbackTrees:0,manifestError,assetFailures:[],drawCalls:0,types:[]};
+ const report={version:25,cityId,newTrees:0,legacyTrees:0,glbTrees:0,externalTrees:0,fallbackTrees:0,manifestError,assetFailures:[],drawCalls:0,types:[],externalInstalled:externalCatalog.installed};
  const tmp=new THREE.Object3D();
+ // Native glTF assets replace v21 trees when the CC0 installer has run.
+ if(byPath.size){
+  const result=await instantiateExternalTreesV25({records:externalRecords,trees:externalRecords.map(r=>[r,trees.get(r.path)||[]]),field,M,signal,onProgress});
+  group.add(result.group);report.externalTrees=result.stats.glbTrees;report.glbTrees+=result.stats.glbTrees;
+  report.drawCalls+=result.stats.drawCalls;report.types.push(...result.stats.types);report.assetFailures.push(...result.stats.failures);
+ }
  for(const[name,instances]of trees){if(!instances.length)continue;
+  if(byPath.has(name)&&!report.assetFailures.some(x=>x.path===name))continue;
+  if(byPath.has(name)){
+   // Failed external trees: insert the new cultural fallback at the same anchors.
+   const model=fallbackTree(),mesh=new THREE.InstancedMesh(model.geometry,model.material,instances.length);
+   mesh.name=`v25 árvore fallback ${byPath.get(name)?.name||name}`;mesh.frustumCulled=false;
+   instances.forEach(([x,z,size,angle],i)=>{tmp.position.set(x/M,field.heightM(x,z)/M-.05,z/M);tmp.rotation.set(0,angle,0);tmp.scale.setScalar(size/M);tmp.updateMatrix();mesh.setMatrixAt(i,tmp.matrix)});
+   mesh.instanceMatrix.needsUpdate=true;group.add(mesh);report.fallbackTrees+=instances.length;report.newTrees+=instances.length;report.drawCalls++;continue;
+  }
   const url=`assets/optimized/vegetation/${name}.glb`;
   let model=null,fromGLB=true;
   try{onProgress?.(`Carregando árvore ${name}…`);model=await loadCityGLB21(url,{signal})}
@@ -87,5 +106,5 @@ export async function mountPilotForestV21({cityId,field,site,blocked,pathAt,anch
   report.newTrees+=instances.length;report[fromGLB?'glbTrees':'fallbackTrees']+=instances.length;
   report.types.push({name,instances:instances.length,source:fromGLB?'GLB':'fallback',triangles:model.triangles});
  }
- return {group,stats:report};
+ report.newTrees+=report.externalTrees;return {group,stats:report};
 }

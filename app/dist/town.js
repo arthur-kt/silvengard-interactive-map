@@ -6,14 +6,17 @@
 // vêm do campo local (local-field.js), então tudo assenta no chão de verdade.
 import * as THREE from 'three';
 import {Mesher,STYLES,addBuilding,addChurch2,addTownHall,addKeepHall,addFountain,addFence,addWell,addStall,addBarrel,addCrate,addLamp,addTower,addFort,addHaystack,addTent,addPillar,addLog,addWallSegment,addBanner,addHouse,addBoat,addCrane,tc,PAL,portModel} from './settlements.js?v=20.0';
-import {populationRadiusM,M_PER_UNIT} from './local-field.js?v=81';
+import {populationRadiusM,M_PER_UNIT} from './local-field.js?v=24.0';
 import {NOISE} from './visuals.js?v=56';
 import {cc0Uniforms} from './cc0-textures.js?v=1';
 import {wallRadiusAt} from './city-plan-core.js?v=81';
-import {addMonumentalPalaceV7,buildLivingGroveV7,buildCanalBridgesV7,addMarshStiltsV7} from './urban-v7-art.js?v=70';
+import {addMonumentalPalaceV7,buildLivingGroveV7,buildCanalBridgesV7,addMarshStiltsV7} from './urban-v7-art.js?v=22.0';
 import {buildCastamorV12,buildLorvusV12,buildAliaV12,buildTramorV12,buildRimaeV12,buildBomariaV12} from './imperial-v12-art.js?v=72';
 import {buildDragonfallV14} from './dragonfall-v14-art.js?v=84';
-import {generateFabricSlotsV21} from './urban-v21-fabric.js';
+import {generateFabricSlotsV21} from './urban-v21-fabric.js?v=24.0';
+import {buildCastamorCitadelV22,buildElucitorPalaceV22,buildMatillaCathedralV22,buildElucitorWardWallsV23} from './monuments-v22.js?v=24.0';
+import {compactCityZoneV23} from './urban-v23-core.js?v=24.0';
+import {buildElucitorCityWallsV24} from './monuments-v24.js?v=24.0';
 
 const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)};
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -382,9 +385,85 @@ function addFabric(env){
 }
 
 /* ---------- porto ---------- */
+/** V24: frente marítima realmente urbana, não três trapiches isolados num pasto. */
+function buildGrandHarbourV24(env){
+ const {site,field,cx,cy,rand,toW,G,addSolid,color,landAt,pathAt,blocked}=env;
+ const dir=site.portDir||0,M=M_PER_UNIT,edge=[],m=new Mesher(),extras=[],quays=[];
+ // Amostra a linha costeira real de cada direção, sem assumir mar circular.
+ for(let i=-16;i<=16;i++){
+  const a=dir+i*.028,cos=Math.cos(a),sin=Math.sin(a);
+  let found=null;
+  for(let d=site.cityR*.48;d<site.cityR*1.65;d+=3.5){
+   if(field.shoreM(cos*d,sin*d)<1.6){found={u:cos*d/M,v:sin*d/M,a};break}
+  }
+  if(found)edge.push(found);
+ }
+ if(edge.length<9)return null;
+ // Grande cais contínuo de pedra, segmentado para acompanhar o recorte da costa.
+ for(let i=1;i<edge.length;i++){
+  const a=edge[i-1],b=edge[i],len=Math.hypot(b.u-a.u,b.v-a.v);
+  if(len<.6||len>32)continue;
+  const x=(a.u+b.u)/2,z=(a.v+b.v)/2,angle=Math.atan2(-(b.v-a.v),b.u-a.u),[wx,wz]=toW(cx+x,cy+z);
+  m.box('stone',len+1.7,1.15,5.5,{at:[wx,.40,wz],rot:angle,tint:tc('#b5a68d')});
+  m.box('stone',len+1.7,.27,6.0,{at:[wx,1.0,wz],rot:angle,tint:tc('#ddd1b6')});
+  quays.push([x,z]);addSolid(cx+x,cy+z,1.3);
+ }
+ // Oito píeres com barcos e apoio, reunidos em duas docas operacionais.
+ for(let i=2;i<edge.length-2;i+=4){
+  const p=edge[i],nx=Math.cos(p.a),nz=Math.sin(p.a),length=17+(i%3)*4;
+  const x0=p.u,z0=p.v,x1=x0+nx*length,z1=z0+nz*length;
+  const [w0,wz0]=toW(cx+x0,cy+z0),[w1,wz1]=toW(cx+x1,cy+z1);
+  const yaw=Math.atan2(-(wz1-wz0),w1-w0),L=Math.hypot(w1-w0,wz1-wz0);
+  m.box('wood',4.1,.45,L,{at:[(w0+w1)/2,.94,(wz0+wz1)/2],rot:yaw,tint:tc('#806348')});
+  for(const t of[.12,.44,.78])for(const side of[-1,1]){
+   const u=x0+(x1-x0)*t-nz*side*1.6,v=z0+(z1-z0)*t+nx*side*1.6;
+   const [wx,wz]=toW(cx+u,cy+v);
+   m.cyl('wood',.19,.23,2.2,7,{at:[wx,-.45,wz],tint:tc('#69523d')});
+  }
+  const side=i%2?1:-1,bu=x1-nz*side*3.0,bv=z1+nx*side*3.0;
+  const [bx,bz]=toW(cx+bu,cy+bv);
+  addBoat(m,{at:[bx,.09,bz],rot:p.a+Math.PI/2,s:1.1+(i%3)*.15,sail:i%3===0});
+  addSolid(cx+x0,cy+z0,1.4);
+ }
+ // Armazéns, alfândega e estalagens em faixas de quadras logo atrás do cais.
+ // Testar água, ruas e colisões para não erguer casas flutuantes.
+ let buildings=0;
+ const existing=env.v21Slots||[];
+ const modelOverlap=(x,z,r)=>existing.some(s=>Math.hypot(s.at[0]-x,s.at[2]-z)<r);
+ for(let i=1;i<edge.length-1;i++){
+  if(i%2)continue;
+  const e=edge[i],nx=Math.cos(e.a),nz=Math.sin(e.a);
+  for(let row=0;row<3;row++){
+   const back=(17+row*23)/M;
+   const u=e.u-nx*back,v=e.v-nz*back;
+   if(!landAt(cx+u,cy+v)||field.shoreM(u*M,v*M)<12)continue;
+   if(blocked?.(cx+u,cy+v,3.4))continue;
+   const [dirt,cob]=pathAt?.(u,v)||[0,0];if(dirt>.23||cob>.23)continue;
+   const [x,z]=toW(cx+u,cy+v);if(modelOverlap(x,z,8.5))continue;
+   const role=row===0?(i%6===0?'tavern':'warehouse'):(i%7===0?'inn':i%4===0?'shop':'residence');
+   const w=row===0?7.6:6.0,d=row===0?9.2:7.4;
+   existing.push({at:[x,G(cx+u,cy+v)+.03,z],rot:e.a+Math.PI,w,d,floors:role==='warehouse'?2:3,
+    type:role==='residence'?'house':role,role,district:row===0?'harbour':'market',heightScale:1.48});
+   addSolid(cx+u,cy+v,3.4);buildings++;
+  }
+ }
+ for(const idx of [5,16,27]){
+  const p=edge[Math.min(idx,edge.length-1)];if(!p)continue;
+  const u=p.u-Math.cos(p.a)*7,v=p.v-Math.sin(p.a)*7,[x,z]=toW(cx+u,cy+v);
+  if(landAt(cx+u,cy+v)){
+   addCrane(m,{at:[x,G(cx+u,cy+v)+.15,z],rot:p.a+Math.PI/2,s:1.35});
+   addCrate(m,{at:[x+1,G(cx+u,cy+v)+.12,z-1]});
+   addBarrel(m,{at:[x-1.2,G(cx+u,cy+v)+.12,z+.9],s:1.1});
+  }
+ }
+ if(env.lay?.v24)env.lay.v24.harbourStats={quaySegments:quays.length,piers:8,buildings};
+ const hg=m.group();hg.name='Grande porto imperial v24';return {mesh:hg,extras};
+}
+
 function buildHarbour(env){
  const{site,field,cx,cy,rand,toW,G,addSolid,color,style}=env;
  if(!site.port&&site.waterKind==='none')return null;
+ if(env.lay?.v24?.id===7)return buildGrandHarbourV24(env);
  const dir=site.portDir;
  const edgeAt=angle=>{
   const start=Math.max(12,site.cityR*.18);
@@ -470,6 +549,12 @@ export function buildTownV2(env){
  const solid=(rc)=>{const long=Math.max(rc.hw,rc.hd),short=Math.min(rc.hw,rc.hd),n=Math.max(1,Math.ceil(long/short*.5)),ax=rc.hw>=rc.hd?axes(rc.r)[0]:axes(rc.r)[1];for(let i=0;i<n;i++){const t=n===1?0:(i/(n-1)-.5)*2*(long-short);addSolid(cx+rc.x+ax[0]*t,cy+rc.z+ax[1]*t,short*.92)}};
  const okPath=(rc)=>{for(const[sx,sz]of[[0,0],[1,1],[1,-1],[-1,1],[-1,-1]]){const ax=axes(rc.r),u=rc.x+ax[0][0]*sx*rc.hw+ax[1][0]*sz*rc.hd,v=rc.z+ax[0][1]*sx*rc.hw+ax[1][1]*sz*rc.hd,[d,c]=pathAt(u,v);if(d>.3||c>.3)return false;if(!landAt(cx+u,cy+v))return false}return true};
  const put=(type,u,v,rot,w,d,floors,opts={})=>{
+  if(lay.v23){
+   if(!compactCityZoneV23(lay,u,v))return false;
+   if(['house','shop','tavern','smithy','barn','warehouse','hall'].includes(type)){
+    w*=1.37;d*=1.37;floors=Math.max(2,floors||1);
+   }
+  }
   const rc={x:u,z:v,r:rot,hw:w/2,hd:d/2};
   if(pilot&&(lay.v21.reserves||[]).some(p=>Math.hypot(u-p.u,v-p.v)<p.r+Math.max(w,d)*.52))return false;
   if(!free(rc,opts.pad??(pilot?lay.v21.minSetback:.25))||!okPath(rc)||flat(u,v,Math.min(w,d)/2)>1.6)return false;
@@ -479,7 +564,7 @@ export function buildTownV2(env){
    // One single renderer for all residential and useful building lots, not a quota.
    const role={house:'residence',shop:'shop',tavern:'tavern',smithy:'workshop',hall:'civic',barn:'warehouse'}[type]||type;
    const district=districtForPoint(lay,u,v,1.2)?.kind||'residential';
-   prefabSlots.push({at:[x,y,z],rot,w,d,floors,type,role,district});
+   prefabSlots.push({at:[x,y,z],rot,w,d,floors,type,role,district,heightScale:lay.v23?1.37:1});
   }else{
    const isHouse=(type==='house'||type==='shop'||type==='tavern');
    const replace=isHouse&&architecture&&prefabSlots.length<Math.min(architecture.maxHouses||200,Math.round(lay.N*.76))&&rand()<architecture.coreCoverage;
@@ -489,6 +574,15 @@ export function buildTownV2(env){
   placed.push(rc);solid(rc);return true;
  };
  const placePalace=(d)=>{
+  if(lay.v22?.id===7){
+   const palace=buildElucitorPalaceV22({m,lay,d,rand,cx,cy,world,G,landAt,footprintY,color,addSolid});
+   if(palace){
+    placed.push({x:d.u,z:d.v,r:d.ang+Math.PI/2,hw:palace.radius,hd:palace.radius});
+    lay.palaceComplexes=(lay.palaceComplexes||[]).concat([palace]);
+    lay.landmarks=(lay.landmarks||[]).concat([[d.u,d.v]]);
+    return true;
+   }
+  }
   const styleName=blueprint?.urbanV7?.palaceStyle;
   if(styleName){
    const palace=addMonumentalPalaceV7({m,d,lay,rand,cx,cy,world,G,landAt,footprintY,color,styleName,addSolid});
@@ -570,8 +664,12 @@ export function buildTownV2(env){
  }
  // O forte central de Castamor ocupa o ponto mais alto real do relevo.
  if(lay.imperialV12?.kind==='castamor'){
-  v12Stats.castamor=buildCastamorV12({m,lay,cx,cy,G,world,landAt,addSolid,color});
-  if(v12Stats.castamor){placed.push({x:0,z:0,r:0,hw:29,hd:29});lay.landmarks=(lay.landmarks||[]).concat([[0,0]]);}
+  v12Stats.castamor=lay.v22?.id===1240
+   ?buildCastamorCitadelV22({m,lay,site,cx,cy,G,world,landAt,addSolid,color})
+   :buildCastamorV12({m,lay,cx,cy,G,world,landAt,addSolid,color});
+  if(v12Stats.castamor){const r=lay.v22?.id===1240?49:29;
+   const hill=lay.imperialV12.citadelHill||{},u=lay.v23?.id===1240?(hill.x||0)/2.2:0,v=lay.v23?.id===1240?(hill.z||0)/2.2:0;
+   placed.push({x:u,z:v,r:0,hw:r,hd:r});lay.landmarks=(lay.landmarks||[]).concat([[u,v]]);}
  }
  // ----- marcos centrais
  if(lay.imperialV12?.kind==='castamor'){ /* fortaleza ocupa o centro; nao colocar fonte no patio */ }
@@ -655,6 +753,13 @@ export function buildTownV2(env){
   {const d=D('temple');if(d){
    const[x,z]=world(d.u,d.v),gy=G(cx+d.u,cy+d.v)+.05;
    if(d.meta?.cathedralStyle==='matilla-grand'){
+    if(lay.v22?.id===7){
+     const cathedral=buildMatillaCathedralV22({m,lay,d,rand,cx,cy,world,G,landAt,footprintY,addSolid,color});
+     if(cathedral){placed.push({x:d.u,z:d.v,r:d.ang+Math.PI/2,hw:39,hd:57});
+       lay.matillaCathedralV22=cathedral;
+       lay.landmarks=(lay.landmarks||[]).concat([[d.u,d.v]]);
+     }
+    }else{
     m.cyl('stone',2.3,2.5,10.8,18,{at:[x,gy,z],tint:tc('#c8c0b3',.98)});
     m.cyl('stone',2.75,2.95,.55,18,{at:[x,gy+.02,z],tint:tc('#a79d90',.96)});
     m.cyl('stone',2.05,1.86,2.4,18,{at:[x,gy+10.5,z],tint:tc('#d7d0c4',.98)});
@@ -666,6 +771,7 @@ export function buildTownV2(env){
     addSolid(cx+d.u,cy+d.v,2.9);
     for(const s of[-1,1]){for(const t of[-1,1]){const u=d.u+s*3.1,v=d.v+t*2.2;if(!landAt(cx+u,cy+v))continue;const[lx,lz]=world(u,v);addLamp(m,{at:[lx,G(cx+u,cy+v)+.05,lz]})}}
     dPut(d,'house',4.0,5.0,2,.95);
+    }
    }else{
     m.box('stone',.55,3.1,.55,{at:[x,gy,z],tint:tc(PAL.stone,.96)});
     m.box('stone',1.9,.45,.45,{at:[x,gy+2.15,z],tint:tc(PAL.stone,.96)});
@@ -778,10 +884,10 @@ export function buildTownV2(env){
  // V14: Dragonfall recebe marcos cênicos historicamente diferenciados (não altera a política).
  if(lay.dragonfallV14)v14Stats=buildDragonfallV14({m,lay,cx,cy,G,world,landAt,addSolid,rand,color});
 
- // V7: canais com agua real, passarelas fisicas e conjuntos de palafitas em Crild.
- if(site?.urbanCanals){
+ // V22: pontes de pedra nos canais de Elucitor; palafitas antigas SOMENTE em Crild.
+ if(site?.urbanCanals||site?.v22Elucitor?.waterway){
   buildCanalBridgesV7({m,lay,site,field,cx,cy,world,G,addSolid});
-  lay.marshStilts=addMarshStiltsV7({m,site,field,lay,cx,cy,world,G,addSolid,rand,style});
+  if(site?.urbanCanals)lay.marshStilts=addMarshStiltsV7({m,site,field,lay,cx,cy,world,G,addSolid,rand,style});
  }
  // ----- casas ao longo das ruas (núcleo detalhado)
  let count=placed.length;const target=lay.N,limit=lay.coreR*1.02;
@@ -825,6 +931,8 @@ export function buildTownV2(env){
    const[ax,az]=toW(a[0],a[1]),[bx,bz]=toW(c[0],c[1]);addWallSegment(mm,{a:[ax,az],b:[bx,bz],y:Math.min(G(a[0],a[1]),G(c[0],c[1])),h:3.1,t:1});addSolid((a[0]+c[0])/2,(a[1]+c[1])/2,wallR*Math.PI*2/segs*.5)}
   for(let i=0;i<segs;i+=Math.max(5,Math.round(segs/16))){if(!landAtSafe(env,pts[i][0],pts[i][1]))continue;const[tx,tz]=toW(pts[i][0],pts[i][1]);addTower(mm,{at:[tx,G(pts[i][0],pts[i][1]),tz],r:1.5,h:5,sides:9,cap:'roof',capH:2.6,tint:tc(PAL.stone,.95),slits:true});addSolid(pts[i][0],pts[i][1],1.6)}
   for(const g of gates){const wr=wallRadiusAt(lay,g,wallR),gx=cx+Math.cos(g)*wr,gy=cy+Math.sin(g)*wr;if(!landAtSafe(env,gx,gy))continue;const[tx,tz]=toW(gx,gy);for(const s of[-1,1]){const px=gx+Math.cos(g+Math.PI/2)*s*2.6,py=gy+Math.sin(g+Math.PI/2)*s*2.6,[ux,uz]=toW(px,py);addTower(mm,{at:[ux,G(px,py),uz],r:1.25,h:5.4,sides:8,cap:'roof',capH:2.2,tint:tc(PAL.stone,.97),slits:true});addSolid(px,py,1.3)}}}
+ if(lay.v24?.id===7)buildElucitorCityWallsV24({m,lay,cx,cy,G,world,landAt,addSolid});
+ else if(lay.v23?.id===7)buildElucitorWardWallsV23({m,lay,cx,cy,G,world,landAt,addSolid});
  // ----- lampiões nas avenidas (moderados: uma cidade grande não precisa de 800 postes)
  let lampCount=0;
  for(const rd of lay.roads.filter(r=>r.main&&!r.ring)){
@@ -854,7 +962,7 @@ export function buildTownV2(env){
  if(fabric.count&&fabric.group)groups.push(fabric.group);
  if(harbour){groups.push(harbour.mesh,...harbour.extras)}
  return{groups,people,fields,windmill,smoke,lamps,wallR,placed,prefabSlots,treeAnchorsV21,fabric:fabric.count,
-  urbanV21:pilot?{version:21,cityId:lay.v21.id,legacyHouses:0,newHouses:prefabSlots.filter(s=>['residence','manor'].includes(s.role)).length,legacyTrees:0,overlapCount:fabric.v21?.overlapCount||0,roles:fabric.v21?.roles||{},fabric:fabric.v21}:null,
+  urbanV21:pilot?{version:lay.v24?24:lay.v23?23:21,cityId:lay.v21.id,legacyHouses:0,newHouses:prefabSlots.filter(s=>['residence','manor'].includes(s.role)).length,legacyTrees:0,overlapCount:fabric.v21?.overlapCount||0,roles:fabric.v21?.roles||{},fabric:fabric.v21}:null,
   v7:{palaces:lay.palaceComplexes?.length||0,bridges:lay.bridges?.length||0,stiltHouses:lay.marshStilts||0,treeHomes:lay.livingTreeHomes||0},v12:v12Stats,v14:v14Stats};
 }
 

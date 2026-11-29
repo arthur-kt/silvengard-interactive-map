@@ -1,6 +1,7 @@
 // V21 — lot creation after roads, plazas, monuments, and protected terrain.
 // No Three.js import: deterministic planning, simple spatial hash, Node-testable.
 import {classifyParcelV21,districtUseV21,V21_DENSITY} from './urban-v21-core.js';
+import {compactCityZoneV23} from './urban-v23-core.js?v=24.0';
 const PI=Math.PI;
 const cell=13;
 const key=(x,z)=>`${Math.floor(x/cell)},${Math.floor(z/cell)}`;
@@ -25,7 +26,7 @@ export function generateFabricSlotsV21({lay,cx,cy,rand,landAt,pathAt,field,G,blo
  };
  for(const r of existing)if(finite(r.x)&&finite(r.z))putGrid({u:r.x,v:r.z,rot:r.r||0,w:r.hw*2,d:r.hd*2});
  let rejects={water:0,road:0,monument:0,overlap:0,slope:0,density:0},attempts=0;
- const cap=maxLots||Math.min(lay.v21?.id===1240?580:1350,Math.max(280,Math.round((lay.pop||18000)*.024)));
+ const cap=maxLots|| (lay.v24?.id===7?3000:lay.v23 ? (lay.v23.id===1240?1050:2100) : Math.min(lay.v21?.id===1240?580:1350,Math.max(280,Math.round((lay.pop||18000)*.024))));
  const intersects=(rect)=>{
   for(const item of grid.get(key(rect.u,rect.v))||[])if(overlap(rect,item,minGap))return true;
   return false;
@@ -34,6 +35,7 @@ export function generateFabricSlotsV21({lay,cx,cy,rand,landAt,pathAt,field,G,blo
   attempts++;
   const r=Math.hypot(u,v);
   if(r<Math.max(lay.plaza*1.7,15)||r>R*.96)return false;
+  if(lay.v23&&!compactCityZoneV23(lay,u,v))return false;
   const district=districtUseV21(lay,u,v);
   const density=lay.v21?.districtDensity?.[district]??V21_DENSITY.residential;
   if(rand()>density){rejects.density++;return false}
@@ -44,8 +46,9 @@ export function generateFabricSlotsV21({lay,cx,cy,rand,landAt,pathAt,field,G,blo
    rejects.monument++;return false;
   }
   const role=classifyParcelV21(district,rand),spacious=district==='noble'||role==='manor',large=['warehouse','barracks','civic','temple','stables'].includes(role);
-  const scale=spacious?1.45:large?1.34:district==='harbour'?.79:1;
-  const w=(3.1+rand()*1.9)*scale,d=(3.8+rand()*1.8)*scale;
+  const scale=lay.v23?(spacious?1.31:large?1.24:district==='harbour'?.94:1):(spacious?1.45:large?1.34:district==='harbour'?.79:1);
+  const w=(lay.v23?4.85+rand()*2.05:3.1+rand()*1.9)*scale,
+        d=(lay.v23?5.55+rand()*2.15:3.8+rand()*1.8)*scale;
   const rect={u,v,w,d,rot:angle};
   if(lay.squares?.some(s=>Math.hypot(u-s.u,v-s.v)<s.r+Math.max(w,d)*.66)){
    rejects.monument++;return false;
@@ -63,8 +66,11 @@ export function generateFabricSlotsV21({lay,cx,cy,rand,landAt,pathAt,field,G,blo
   if(hi-lo>(lay.v21.id===1240?.8:1.35)){rejects.slope++;return false}
   if(intersects(rect)){rejects.overlap++;return false}
   putGrid(rect);
-  const [x,z]=toW(cx+u,cy+v),floors=role==='manor'?3:district==='market'?2+(rand()<.48?1:0):large?2:1+(rand()<.56?1:0);
-  const slot={at:[x,G(cx+u,cy+v)+.025,z],rot:angle,w,d,floors,type:role==='residence'||role==='manor'?'house':role,role,district};
+  const [x,z]=toW(cx+u,cy+v),floors=lay.v23?
+   (role==='manor'?3:district==='market'||district==='harbour'?2+(rand()<.67?1:0):large?2:2+(rand()<.37?1:0)):
+   (role==='manor'?3:district==='market'?2+(rand()<.48?1:0):large?2:1+(rand()<.56?1:0));
+  const slot={at:[x,G(cx+u,cy+v)+.025,z],rot:angle,w,d,floors,type:role==='residence'||role==='manor'?'house':role,role,district,
+    heightScale:lay.v23?(district==='noble'?1.27:district==='market'||district==='harbour'?1.46:1.34):1};
   slots.push(slot);addSolid?.(cx+u,cy+v,Math.max(w,d)*.45);
   return true;
  };
@@ -86,7 +92,7 @@ export function generateFabricSlotsV21({lay,cx,cy,rand,landAt,pathAt,field,G,blo
   }
  }
  // Mid-block plots: spatial hash prevents O(n²) clashes, and plaza/road masks remain authoritative.
- for(let k=0;k<16000&&slots.length<cap;k++){
+ for(let k=0;k<(lay.v24?.id===7?60000:lay.v23?37000:16000)&&slots.length<cap;k++){
   const a=rand()*2*PI,r=R*Math.sqrt(rand())*.94;
   candidate(Math.cos(a)*r,Math.sin(a)*r,a+PI/2);
  }

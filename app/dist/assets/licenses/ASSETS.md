@@ -30,3 +30,17 @@ Malhas: glTF 2.0 binário (.glb), autossuficiente, uma malha por espécie, cores
 Conforme o roteiro original, ainda se deseja integrar modelos externos de árvores **Quaternius Stylized Nature MegaKit** e edifícios **Kenney Fantasy Town Kit / Castle Kit**, preservando o estilo visual. Não foram adicionados neste ZIP: o ambiente de desenvolvimento não conseguiu recuperar os pacotes de origem. Não declarar esses modelos como baixados, licenciados individualmente, otimizados ou testados aqui.
 
 Fontes para a etapa pendente: https://quaternius.com/ ; https://kenney.nl/assets ; https://polyhaven.com/ ; https://ambientcg.com/ . Antes de importar, verificar licença, versão, transformação, footprint, GLB, triângulos, instancing e direito de redistribuição. O carregador v21 incluído só suporta a subclasse simples de GLBs gerados; converter formatos externos antes de substituir os modelos.
+
+
+## v25 — Registro de pacotes CC0 instaláveis (17/11/2026)
+
+**Importante:** pacotes de autores externos não foram embutidos nas distribuições geradas neste ambiente; o instalador Windows tenta obtê-los uma única vez para a instalação local. O manifesto `assets/external/manifest-v25.json` inclui hashes SHA-256 dos arquivos ZIP quando realmente instalados. Os URLs, formatos e licenças foram verificados em páginas públicas.
+
+| Pacote | Autor | Formato consumido | Fonte do autor | Download para o instalador | Licença | Estado |
+|---|---|---|---|---|---|---|
+| Medieval Village Pack 2020 | Quaternius | OBJ+MTL | https://quaternius.com/packs/medievalvillage.html | https://opengameart.org/sites/default/files/medieval_village_pack_-_dec_2020.zip | CC0 1.0 | Suporte de leitura/instalação; download real não verificado |
+| Stylized Nature MegaKit Standard | Quaternius | GLB/glTF | https://quaternius.com/packs/stylizednaturemegakit.html | https://opengameart.org/sites/default/files/stylized_nature_megakitstandard.zip | CC0 1.0 | Suporte de leitura/instalação; download real não verificado |
+| Fantasy Town Kit v2.0 | Kenney | GLB/glTF | https://kenney.nl/assets/fantasy-town-kit | https://kenney.nl/media/pages/assets/fantasy-town-kit/efe948d309-1754222374/kenney_fantasy-town-kit_2.0.zip | CC0 1.0 | Kit modular inventariado, **não** casas pré-montadas |
+| Castle Kit | Kenney | GLB/glTF | https://kenney.nl/assets/castle-kit | https://kenney.nl/media/pages/assets/castle-kit/a395102d20-1711543616/kenney_castle-kit.zip | CC0 1.0 | Peças modulares inventariadas, ainda não usadas para substituir monumentos |
+
+Não declarar os kits externos como instalados antes de o usuário concluir o procedimento no Windows.

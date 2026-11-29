@@ -122,3 +122,26 @@
 .bbLogRow .good{color:#8fd49b}.bbLogRow .bad{color:#ff8f86}.warnTxt{color:#f0c36d}
 .bbLogActions{margin-top:5px}.bbLogActions button{margin-right:4px;padding:3px 8px;border-radius:7px;border:1px solid #dcc08a;background:rgba(220,192,138,.14);color:#f1dda9;font:600 10.5px 'DM Sans',sans-serif;cursor:pointer}
 .multiReq{display:flex;flex-direction:column;gap:3px;margin:8px 0}.multiReqRow{display:flex;gap:8px;align-items:center;font-size:12px}.multiReqRow.ok span:first-child{color:#8fd49b}.multiReqRow.bad span:first-child{color:#ff8f86}.multiReqRow small{margin-left:auto;color:#9fb0aa}.multiIgnore{display:flex;align-items:center;gap:8px;font-size:12px;margin:6px 0}
+
+/* ===== v5: cena, luz, encontros, recompensas, durações ===== */
+.bbScenes details{margin:6px 0;border:1px solid rgba(201,218,205,.14);border-radius:10px;background:rgba(255,255,255,.03)}
+.bbScenes summary{cursor:pointer;padding:7px 10px;font:700 10px 'DM Sans',sans-serif;letter-spacing:1.6px;text-transform:uppercase;color:#dcc08a}
+.bbScenes details>*:not(summary){margin:6px 10px}
+.bbScenes label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:#c5d0c9}
+.bbScenes select,.bbScenes input{height:30px;padding:0 8px;border-radius:8px;border:1px solid rgba(201,218,205,.16);background:rgba(255,255,255,.06);color:#e8e4d4;font:500 12px 'DM Sans',sans-serif}
+.bbSceneHead{display:flex;flex-direction:column;gap:2px;font-size:12px}.bbSceneHead small{color:#9fb0aa}
+.bbSceneRow{display:flex;gap:6px;flex-wrap:wrap}.bbSceneRow button,.bbSceneItem button{height:28px;padding:0 10px;border-radius:8px;border:1px solid rgba(220,192,138,.4);background:rgba(220,192,138,.12);color:#f1dda9;font:600 11px 'DM Sans',sans-serif;cursor:pointer}
+.bbSceneRow button:disabled{opacity:.4;cursor:default}
+.bbSceneItem{display:flex;align-items:center;gap:6px;padding:4px 0;border-top:1px solid rgba(201,218,205,.08)}.bbSceneItem span{flex:1;display:flex;flex-direction:column;font-size:11.5px}.bbSceneItem small{color:#9fb0aa}
+.bbEnc{padding:8px;border-radius:9px;background:rgba(255,255,255,.05);border-left:3px solid #dcc08a;font-size:12px;display:flex;flex-direction:column;gap:3px}
+.bbEnc.deadly{border-left-color:#ff8f86}.bbEnc.hard{border-left-color:#f0c36d}.bbEnc.easy,.bbEnc.trivial{border-left-color:#8fd49b}.bbEnc small{color:#9fb0aa}
+.bbBadges{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px;font-style:normal}.bbBadge{padding:1px 6px;border-radius:99px;background:rgba(220,192,138,.16);border:1px solid rgba(220,192,138,.3);color:#f1dda9;font:600 9.5px 'DM Sans',sans-serif}.bbBadge.conc{background:rgba(121,184,255,.16);border-color:#79b8ff;color:#bfe0ff}
+#svBattle{height:40px;padding:0 18px;border-radius:13px;background:var(--glass,rgba(11,23,28,.85));border:1px solid var(--edge-2,rgba(220,192,138,.4));color:var(--gold-2,#f1dda9);font:600 12px 'DM Sans',sans-serif;cursor:pointer;pointer-events:auto}
+#svBattle:hover{background:rgba(220,192,138,.16)}
+#cityBattleJump{background:rgba(255,143,134,.12)!important;border-color:rgba(255,143,134,.45)!important;color:#ffd2cd!important}
+.journeyEncBox{margin:12px 0}.journeyEncBox button{width:100%;height:34px;border-radius:9px;border:1px solid rgba(220,192,138,.45);background:rgba(220,192,138,.12);color:#f1dda9;font:600 12px 'DM Sans',sans-serif;cursor:pointer}
+.journeyEncOverlay{position:fixed;inset:0;z-index:95;display:grid;place-items:center;background:rgba(3,10,13,.66);backdrop-filter:blur(4px)}
+.journeyEncCard{width:min(560px,calc(100% - 24px));max-height:80vh;overflow:auto;padding:20px;border-radius:16px;background:rgba(12,25,30,.97);border:1px solid rgba(220,192,138,.4);color:#e8e4d4;display:flex;flex-direction:column;gap:8px}
+.journeyEncCard h3{margin:0;font:500 26px 'Cormorant Garamond',Georgia,serif;color:#f1dda9}
+.journeyEncRow{display:flex;flex-direction:column;gap:2px;padding:9px 11px;border-radius:10px;background:rgba(255,255,255,.05)}.journeyEncRow small{color:#9fb0aa}.journeyEncRow button,.journeyEncActions button{align-self:flex-start;margin-top:4px;height:28px;padding:0 12px;border-radius:8px;border:1px solid rgba(220,192,138,.45);background:rgba(220,192,138,.12);color:#f1dda9;font:600 11px 'DM Sans',sans-serif;cursor:pointer}
+.journeyEncActions{display:flex;gap:6px}

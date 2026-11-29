@@ -61,7 +61,7 @@ function distanceFt(a, b) {
   return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) * FT_PER_CELL;
 }
 
-function movementCostFt(a, b, difficult) {
+function movementCostFt(a, b, difficult, blocked = new Set()) {
   let x = a.x;
   let y = a.y;
   let dx = Math.abs(b.x - x);
@@ -74,6 +74,7 @@ function movementCostFt(a, b, difficult) {
     const e2 = 2 * error;
     if (e2 >= dy) { error += dy; x += sx; }
     if (e2 <= dx) { error += dx; y += sy; }
+    if (blocked.has(`${x},${y}`)) return Infinity;
     total += difficult.has(`${x},${y}`) ? 10 : 5;
   }
   return total;
@@ -96,7 +97,8 @@ function spellRange(spell) {
   return match ? Number(match[1]) : null;
 }
 
-import {createActions} from './battle-actions.js?v=6';
+import {createActions} from './battle-actions.js?v=7';
+import {createScenes} from './battle-scenes.js?v=7';
 
 export function createBattleboard({characters, toast = () => {}} = {}) {
   const panel = document.createElement('aside');
@@ -171,6 +173,8 @@ export function createBattleboard({characters, toast = () => {}} = {}) {
         <h3>Rolagens</h3>
         <div id="bbLog" class="bbLog"></div>
         <button class="bbClearTerrain" data-bb-clear-log>Limpar rolagens</button>
+        <h3>Cena e encontros</h3>
+        <div id="bbScenes" class="bbScenes"></div>
         <h3>Iniciativa</h3>
         <div class="bbCombat" id="bbCombat"></div>
         <h3>Combates</h3>
@@ -209,7 +213,7 @@ export function createBattleboard({characters, toast = () => {}} = {}) {
   }
 
   function difficultSet() {
-    return new Set(data.difficult || []);
+    return new Set([...(data.difficult || []), ...(scenes ? scenes.sets().difficult : [])]);
   }
 
   function isDifficult(x, y) {
@@ -224,7 +228,9 @@ export function createBattleboard({characters, toast = () => {}} = {}) {
       y: Math.max(0, Math.min(ROWS - token.size, token.y + dy)),
     };
     if (next.x === token.x && next.y === token.y) return;
-    const cost = movementCostFt({x: token.x, y: token.y}, next, difficultSet());
+    if (scenes?.blocked(next.x, next.y, token.size)) { toast('Caminho bloqueado.', true); return; }
+    const cost = movementCostFt({x: token.x, y: token.y}, next, difficultSet(), scenes ? scenes.sets().blocked : undefined);
+    if (cost === Infinity) { toast('Caminho bloqueado.', true); return; }
     token.x = next.x;
     token.y = next.y;
     token.moved = num(token.moved) + cost;
@@ -445,7 +451,7 @@ export function createBattleboard({characters, toast = () => {}} = {}) {
       <div class="bbCombatOrder">${combat.order.map((id, index) => {
         const token = data.tokens.find((entry) => entry.id === id);
         if (!token) return '';
-        return `<button data-bb-select="${esc(token.id)}" class="${index === combat.turn ? 'current' : ''}"><span>${index + 1}. ${esc(token.name)}</span><b>${token.initiative ?? '—'}</b></button>`;
+        return `<button data-bb-select="${esc(token.id)}" class="${index === combat.turn ? 'current' : ''}"><span>${index + 1}. ${esc(token.name)}${actions ? `<i class="bbBadges">${actions.badges(token)}</i>` : ''}</span><b>${token.initiative ?? '—'}</b></button>`;
       }).join('')}</div>
       <div class="bbCombatActions"><button data-bb-prev>◀ Anterior</button><button data-bb-next>Próximo ▶</button></div>`;
     box.querySelectorAll('[data-bb-select]').forEach((button) => {
@@ -509,6 +515,7 @@ export function createBattleboard({characters, toast = () => {}} = {}) {
   function nextTurn() {
     if (!data.combat?.order?.length) return rollInitiative();
     const token = data.tokens.find((entry) => entry.id === data.combat.order[data.combat.turn]);
+    if (token) actions?.onTurnEnd(token);
     if (token) token.moved = 0;
     data.combat.turn += 1;
     if (data.combat.turn >= data.combat.order.length) {
@@ -672,6 +679,7 @@ export function createBattleboard({characters, toast = () => {}} = {}) {
 
     ctx.save();
     ctx.translate(ox, oy);
+    scenes?.drawBackground(ctx, {cell});
     for (let x = 0; x <= COLS; x += 1) {
       ctx.strokeStyle = x % 5 === 0 ? '#c9ad6b30' : '#c9d5c90d';
       ctx.lineWidth = x % 5 === 0 ? 1.2 : 0.7;
@@ -700,7 +708,8 @@ export function createBattleboard({characters, toast = () => {}} = {}) {
 
     if (template) drawTemplate(ctx);
     if (measure?.start) drawMeasure(ctx);
-    for (const token of data.tokens) drawToken(ctx, token);
+    for (const token of data.tokens) { if (!scenes?.hidden(token)) drawToken(ctx, token); }
+    scenes?.drawFog(ctx, {cell});
     actions?.drawOverlay(ctx, {cell});
     ctx.restore();
   }
@@ -846,6 +855,16 @@ export function createBattleboard({characters, toast = () => {}} = {}) {
     save, redraw: () => draw(), rerenderSelected: () => { renderSelected(); renderCombat(); draw(); },
     getTemplate: () => template, clearTemplate: () => { template = null; draw(); }, getMonsters: () => monsters, distanceFt,
     armArea: (pseudo) => { spell = pseudo; template = null; mode = 'template'; setModeButton(); draw(); },
+    getScene: () => scenes?.getScene(),
+  });
+  const scenes = createScenes({
+    panel, getTokens: () => data.tokens, getSelected: () => selectedToken(), characters, getMonsters: () => monsters, toast, save,
+    refresh: () => { renderSelected(); renderCombat(); draw(); }, redraw: () => draw(), syncSheets: () => syncSheets(),
+    addMonster: (monster) => { addMonster(monster); return data.tokens[data.tokens.length - 1]; },
+    removeToken: (id) => { data.tokens = data.tokens.filter((t) => t.id !== id); if (selectedId === id) selectedId = null; },
+    getSnapshot: () => JSON.parse(JSON.stringify({tokens: data.tokens, difficult: data.difficult || [], combat: data.combat || null})),
+    applySnapshot: (snap) => { data.tokens = JSON.parse(JSON.stringify(snap.tokens || [])); data.difficult = [...(snap.difficult || [])]; data.combat = snap.combat ? JSON.parse(JSON.stringify(snap.combat)) : null; selectedId = null; data.tokens.forEach((t) => actions.initToken(t)); },
+    endCombatState: () => { data.combat = null; save(); renderCombat(); },
   });
   actions.mountDice($('#bbDice'));
   $('[data-bb-clear-log]')?.addEventListener('click', () => { try { localStorage.removeItem('silvengard-battlelog-v1'); } catch { /* sem persistência */ } $('#bbLog').innerHTML = '<p class="charMuted">As rolagens aparecem aqui.</p>'; });
@@ -916,9 +935,10 @@ export function createBattleboard({characters, toast = () => {}} = {}) {
     if (dragging) {
       const point = cellAt(event);
       const token = dragging.token;
-      token.x = Math.max(0, Math.min(COLS - token.size, Math.round(point.x - dragging.offsetX)));
-      token.y = Math.max(0, Math.min(ROWS - token.size, Math.round(point.y - dragging.offsetY)));
-      token.moved = num(dragging.movedBefore) + movementCostFt({x: dragging.startX, y: dragging.startY}, {x: token.x, y: token.y}, difficultSet());
+      const nx = Math.max(0, Math.min(COLS - token.size, Math.round(point.x - dragging.offsetX)));
+      const ny = Math.max(0, Math.min(ROWS - token.size, Math.round(point.y - dragging.offsetY)));
+      const walk = movementCostFt({x: dragging.startX, y: dragging.startY}, {x: nx, y: ny}, difficultSet(), scenes ? scenes.sets().blocked : undefined);
+      if (!scenes?.blocked(nx, ny, token.size) && walk !== Infinity) { token.x = nx; token.y = ny; token.moved = num(dragging.movedBefore) + walk; }
       draw();
     }
   });
@@ -1019,6 +1039,7 @@ export function createBattleboard({characters, toast = () => {}} = {}) {
     renderSavedCombats();
     renderTemplates();
     syncSheets();
+    scenes.render();
     await Promise.all([loadMonsters(), loadTemplates()]);
     draw();
   }
@@ -1028,5 +1049,7 @@ export function createBattleboard({characters, toast = () => {}} = {}) {
     save();
   }
 
-  return {open, close, panel};
+  async function openWithScene(scene, snap = null) { if (panel.hidden) await open(); scenes.setScene(scene, snap); }
+
+  return {open, close, panel, scenes, openWithScene, isOpen: () => !panel.hidden};
 }

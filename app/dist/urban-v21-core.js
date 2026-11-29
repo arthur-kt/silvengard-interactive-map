@@ -1,6 +1,6 @@
 // Silvengard Atlas — V21 city-specific physical planning (no world-map edits).
 // Pure ESM: safe to test in Node, imported only by the local city runtime.
-import {makeCastamorAccessRoad} from './imperial-v12-core.js?v=72';
+import {makeCastamorAccessRoad} from './imperial-v12-core.js?v=23';
 
 export const V21_PILOT_IDS=Object.freeze([1,3,7,1240]);
 export const V21_KITS=Object.freeze({1:'high-elf',3:'northern',7:'imperial',1240:'imperial'});
@@ -19,8 +19,8 @@ export function applyPilotSiteV21(site,blueprint){
  if(id===1240){
   // The old town radius was smaller than the hill itself. Put the settlement BELOW
   // a genuinely high, broad fortification plateau instead of on the hillside.
-  site.cityR=Math.max(665,site.cityR);site.urbanR=site.cityR;
-  site.imperialV12={...site.imperialV12,citadelHill:{...(site.imperialV12?.citadelHill||{}),x:0,z:0,heightM:148,plateauM:116,radiusM:405}};
+  site.cityR=Math.max(975,site.cityR);site.urbanR=site.cityR;
+  site.imperialV12={...site.imperialV12,citadelHill:{...(site.imperialV12?.citadelHill||{}),x:0,z:0,heightM:226,plateauM:145,radiusM:440,profile:'monumental-v22'}};
  }else if(id===7){
   // Keep the historic, fully surrounded island; no political/map edits.
   site.forest=Math.min(site.forest,.55);

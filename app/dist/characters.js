@@ -424,6 +424,8 @@ export function createCharacters({toast = () => {}} = {}) {
     hp.temp = Math.max(0, num(play.hp?.temp));
     hp.failures = Math.max(0, Math.min(3, num(play.hp?.failures)));
     hp.successes = Math.max(0, Math.min(3, num(play.hp?.successes)));
+    if (play.extraItems?.length) model.equipment = [...(model.equipment || []), ...play.extraItems.map((it) => ({...it}))];
+    if (play.coinsAdded) { model.coins = {...(model.coins || {})}; for (const [k, v] of Object.entries(play.coinsAdded)) model.coins[k] = num(model.coins[k]) + num(v); }
     for (const item of model.equipment || []) { const used = num(play.itemUsed?.[item.id]); if (used) { item.amountTotal = item.amount; item.amount = Math.max(0, num(item.amount, 1) - used); } }
     model.slotsUsed = Array.from({length: 9}, (_, index) => Math.max(0, Math.min(num(model.spellSlots?.[index]), num(play.slotsUsed?.[index]))));
     for (const resource of model.specialAbilities || []) {
@@ -2831,5 +2833,27 @@ export function createCharacters({toast = () => {}} = {}) {
     touchRecord(record); return play.hp.current;
   }
 
-  return {open, close, refresh, importRaw, createFromCreator, getSheets, setSheetHp, getPlay, spendSlot, refundSlot, useResource, useItem, setSheetState, panel};
+  /* ---------- descansos, XP e recompensas pelo tabuleiro ---------- */
+  function shortRestSheet(sheetId, dice = 0) {
+    const record = recordOf(sheetId); if (!record) return null;
+    const model = modelFor(record), play = activePlay(record, model), conMod = model.abilities.con.mod;
+    const totalDice = (model.hitDice || []).reduce((total, die) => total + num(die.current), 0), count = Math.max(0, Math.min(totalDice, Math.floor(num(dice))));
+    const rolls = []; let index = 0;
+    for (const die of model.hitDice || []) {
+      const state = play.hitDice[index], available = num(state?.current, die.current), sides = Number(String(die.die || 'd8').replace(/[^0-9]/g, '')) || 8;
+      for (let spent = 0; spent < Math.min(count - rolls.length, available); spent += 1) { rolls.push(Math.max(0, rollDie(sides) + conMod)); if (state) state.current = Math.max(0, num(state.current) - 1); }
+      index += 1;
+    }
+    const heal = rolls.reduce((a, b) => a + b, 0);
+    play.hp.current = Math.max(0, Math.min(model.hp.max, num(play.hp.current) + heal)); play.hp.failures = 0; play.hp.successes = 0; play.stable = false;
+    if (model.pactMagic?.count) play.pactUsed = 0;
+    for (const resource of model.specialAbilities || []) if (resource.recharge === 'short' && play.resources?.[resource.id]) play.resources[resource.id].current = resource.maxUses;
+    touchRecord(record); return {heal, spent: rolls.length};
+  }
+  function longRestSheet(sheetId) { const record = recordOf(sheetId); if (!record) return false; longRest(record); return true; }
+  function addXp(sheetId, amount) { const record = recordOf(sheetId); if (!record) return false; const model = modelFor(record); setXpValue(record, model, num(model.exp) + num(amount)); return true; }
+  function addCoins(sheetId, coins) { const record = recordOf(sheetId); if (!record) return false; const play = ensurePlay(record, modelFor(record)); play.coinsAdded ||= {}; for (const [k, v] of Object.entries(coins || {})) play.coinsAdded[k] = num(play.coinsAdded[k]) + num(v); touchRecord(record); return true; }
+  function addItem(sheetId, item) { const record = recordOf(sheetId); if (!record) return false; const play = ensurePlay(record, modelFor(record)); play.extraItems ||= []; play.extraItems.push({amount: 1, weight: 0, ...item}); touchRecord(record); return true; }
+
+  return {open, close, refresh, importRaw, createFromCreator, getSheets, setSheetHp, getPlay, spendSlot, refundSlot, useResource, useItem, setSheetState, shortRestSheet, longRestSheet, addXp, addCoins, addItem, panel};
 }

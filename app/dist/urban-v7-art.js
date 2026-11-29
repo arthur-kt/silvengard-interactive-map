@@ -146,11 +146,14 @@ function roadSamples(rd,step=1.05){
  return out;
 }
 export function buildCanalBridgesV7({m,lay,site,field,cx,cy,world,G,addSolid}){
- if(!site?.urbanCanals)return [];
+ const imperial=!!site?.v22Elucitor?.waterway;
+ if(!site?.urbanCanals&&!imperial)return [];
  const bridges=[],occupied=[];
  for(const rd of lay.roads){
   if(bridges.length>=34)break;
-  const points=roadSamples(rd),isWet=([u,v])=>field.debug.urbanCanalSD(u*V7_M,v*V7_M)<-.15;
+  const points=roadSamples(rd),isWet=([u,v])=>(imperial
+    ?field.debug.elucitorWaterwaySD(u*V7_M,v*V7_M)
+    :field.debug.urbanCanalSD(u*V7_M,v*V7_M))<-.15;
   let first=-1;
   for(let i=1;i<points.length;i++){
    if(first<0){if(!isWet(points[i-1])&&isWet(points[i]))first=i-1;continue}
@@ -162,18 +165,29 @@ export function buildCanalBridgesV7({m,lay,site,field,cx,cy,world,G,addSolid}){
    if(field.shoreM(a[0]*V7_M,a[1]*V7_M)<1||field.shoreM(b[0]*V7_M,b[1]*V7_M)<1)continue;
    const y=Math.max(G(cx+a[0],cy+a[1]),G(cx+b[0],cy+b[1]))+.22;
    const rot=Math.atan2(-dz,dx),[x,z]=world(...mid),w=Math.max(2.15,(rd.w||1.5)*2.20);
-   m.box('wood',len+.8,.24,w,{at:[x,y,z],rot,tint:tc('#907258')});
+   m.box(imperial?'stone':'wood',len+.8,imperial?.50:.24,w,
+    {at:[x,y,z],rot,tint:tc(imperial?'#c9bdac':'#907258')});
    for(const side of[-1,1]){
     const nx=-dz/len*side*w*.47,nz=dx/len*side*w*.47;
     const [ax,az]=world(a[0]+nx,a[1]+nz),[bx,bz]=world(b[0]+nx,b[1]+nz);
-    m.beam('wood',[ax,y+.7,az],[bx,y+.7,bz],.14,{tint:tc('#594a38')});
+    m.beam(imperial?'stone':'wood',[ax,y+(imperial?1.0:.7),az],
+     [bx,y+(imperial?1.0:.7),bz],imperial?.22:.14,{tint:tc(imperial?'#dfd6ca':'#594a38')});
     for(let k=0;k<=3;k++){
-     const t=k/3;
-     const xx=ax+(bx-ax)*t,zz=az+(bz-az)*t;
-     m.box('wood',.12,.8,.12,{at:[xx,y+.04,zz],tint:tc('#68523b')});
+     const t=k/3,xx=ax+(bx-ax)*t,zz=az+(bz-az)*t;
+     m.box(imperial?'stone':'wood',imperial?.28:.12,imperial?1.15:.8,imperial?.28:.12,
+      {at:[xx,y+.04,zz],tint:tc(imperial?'#b9ac9f':'#68523b')});
     }
    }
-   const bInfo={a,b,deckY:y,width:w,kind:'canal',length:len};
+   if(imperial){
+    const midpt=world(...mid),ground=G(cx+mid[0],cy+mid[1]);
+    for(let j=-1;j<=1;j++){
+     const pu=mid[0]+dx/len*j*len*.35,pv=mid[1]+dz/len*j*len*.35;
+     const [px,pz]=world(pu,pv);
+     m.cyl('stone',.48,.54,Math.max(.5,y-G(cx+pu,cy+pv)),9,
+      {at:[px,G(cx+pu,cy+pv),pz],tint:tc('#a89c92')});
+    }
+   }
+   const bInfo={a,b,deckY:y,width:w,kind:imperial?'imperial-canal':'canal',length:len};
    bridges.push(bInfo);occupied.push(mid);
   }
  }

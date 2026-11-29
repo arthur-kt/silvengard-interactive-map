@@ -37,7 +37,7 @@ export function mountArchitecturalKitV21({cityId,assetPack,slots=[],root}={}){
    inst.name=`v21 ${theme} ${key} ${source.userData.kind||'estrutura'}`;
    inst.castShadow=inst.receiveShadow=true;inst.frustumCulled=false;
    items.forEach((slot,i)=>{
-    tmp.position.set(...slot.at);tmp.rotation.set(0,slot.rot,0);tmp.scale.set(slot.w/W,1,slot.d/D);
+    tmp.position.set(...slot.at);tmp.rotation.set(0,slot.rot,0);tmp.scale.set(slot.w/W,slot.heightScale||1,slot.d/D);
     tmp.updateMatrix();inst.setMatrixAt(i,tmp.matrix);
     inst.setColorAt(i,new THREE.Color(TINT[slot.role]||'#ffffff').multiplyScalar(.9+((i%7)/7)*.13));
    });

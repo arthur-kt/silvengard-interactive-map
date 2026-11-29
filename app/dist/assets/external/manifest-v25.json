@@ -1,0 +1,299 @@
+﻿{
+    "version":  25,
+    "installed":  true,
+    "license":  "CC0-1.0",
+    "trees":  [
+                  {
+                      "path":  "assets/external/quaternius-nature/glTF/CommonTree_1.gltf",
+                      "name":  "CommonTree_1",
+                      "source":  "quaternius-nature",
+                      "roles":  [
+                                    "tree"
+                                ]
+                  },
+                  {
+                      "path":  "assets/external/quaternius-nature/glTF/CommonTree_2.gltf",
+                      "name":  "CommonTree_2",
+                      "source":  "quaternius-nature",
+                      "roles":  [
+                                    "tree"
+                                ]
+                  },
+                  {
+                      "path":  "assets/external/quaternius-nature/glTF/CommonTree_3.gltf",
+                      "name":  "CommonTree_3",
+                      "source":  "quaternius-nature",
+                      "roles":  [
+                                    "tree"
+                                ]
+                  },
+                  {
+                      "path":  "assets/external/quaternius-nature/glTF/CommonTree_4.gltf",
+                      "name":  "CommonTree_4",
+                      "source":  "quaternius-nature",
+                      "roles":  [
+                                    "tree"
+                                ]
+                  },
+                  {
+                      "path":  "assets/external/quaternius-nature/glTF/CommonTree_5.gltf",
+                      "name":  "CommonTree_5",
+                      "source":  "quaternius-nature",
+                      "roles":  [
+                                    "tree"
+                                ]
+                  },
+                  {
+                      "path":  "assets/external/quaternius-nature/glTF/DeadTree_1.gltf",
+                      "name":  "DeadTree_1",
+                      "source":  "quaternius-nature",
+                      "roles":  [
+                                    "tree"
+                                ]
+                  },
+                  {
+                      "path":  "assets/external/quaternius-nature/glTF/DeadTree_2.gltf",
+                      "name":  "DeadTree_2",
+                      "source":  "quaternius-nature",
+                      "roles":  [
+                                    "tree"
+                                ]
+                  },
+                  {
+                      "path":  "assets/external/quaternius-nature/glTF/DeadTree_3.gltf",
+                      "name":  "DeadTree_3",
+                      "source":  "quaternius-nature",
+                      "roles":  [
+                                    "tree"
+                                ]
+                  },
+                  {
+                      "path":  "assets/external/quaternius-nature/glTF/DeadTree_4.gltf",
+                      "name":  "DeadTree_4",
+                      "source":  "quaternius-nature",
+                      "roles":  [
+                                    "tree"
+                                ]
+                  },
+                  {
+                      "path":  "assets/external/quaternius-nature/glTF/DeadTree_5.gltf",
+                      "name":  "DeadTree_5",
+                      "source":  "quaternius-nature",
+                      "roles":  [
+                                    "tree"
+                                ]
+                  },
+                  {
+                      "path":  "assets/external/quaternius-nature/glTF/Pine_1.gltf",
+                      "name":  "Pine_1",
+                      "source":  "quaternius-nature",
+                      "roles":  [
+                                    "tree"
+                                ]
+                  },
+                  {
+                      "path":  "assets/external/quaternius-nature/glTF/Pine_2.gltf",
+                      "name":  "Pine_2",
+                      "source":  "quaternius-nature",
+                      "roles":  [
+                                    "tree"
+                                ]
+                  },
+                  {
+                      "path":  "assets/external/quaternius-nature/glTF/Pine_3.gltf",
+                      "name":  "Pine_3",
+                      "source":  "quaternius-nature",
+                      "roles":  [
+                                    "tree"
+                                ]
+                  },
+                  {
+                      "path":  "assets/external/quaternius-nature/glTF/Pine_4.gltf",
+                      "name":  "Pine_4",
+                      "source":  "quaternius-nature",
+                      "roles":  [
+                                    "tree"
+                                ]
+                  },
+                  {
+                      "path":  "assets/external/quaternius-nature/glTF/Pine_5.gltf",
+                      "name":  "Pine_5",
+                      "source":  "quaternius-nature",
+                      "roles":  [
+                                    "tree"
+                                ]
+                  },
+                  {
+                      "path":  "assets/external/quaternius-nature/glTF/TwistedTree_1.gltf",
+                      "name":  "TwistedTree_1",
+                      "source":  "quaternius-nature",
+                      "roles":  [
+                                    "tree"
+                                ]
+                  },
+                  {
+                      "path":  "assets/external/quaternius-nature/glTF/TwistedTree_2.gltf",
+                      "name":  "TwistedTree_2",
+                      "source":  "quaternius-nature",
+                      "roles":  [
+                                    "tree"
+                                ]
+                  },
+                  {
+                      "path":  "assets/external/quaternius-nature/glTF/TwistedTree_3.gltf",
+                      "name":  "TwistedTree_3",
+                      "source":  "quaternius-nature",
+                      "roles":  [
+                                    "tree"
+                                ]
+                  },
+                  {
+                      "path":  "assets/external/quaternius-nature/glTF/TwistedTree_4.gltf",
+                      "name":  "TwistedTree_4",
+                      "source":  "quaternius-nature",
+                      "roles":  [
+                                    "tree"
+                                ]
+                  },
+                  {
+                      "path":  "assets/external/quaternius-nature/glTF/TwistedTree_5.gltf",
+                      "name":  "TwistedTree_5",
+                      "source":  "quaternius-nature",
+                      "roles":  [
+                                    "tree"
+                                ]
+                  }
+              ],
+    "buildings":  [
+                      {
+                          "path":  "assets/external/quaternius-medieval-village/Medieval Village Pack - Dec 2020/Buildings/OBJ/Blacksmith.obj",
+                          "name":  "Blacksmith",
+                          "source":  "quaternius-medieval-village",
+                          "roles":  [
+                                        "workshop"
+                                    ]
+                      },
+                      {
+                          "path":  "assets/external/quaternius-medieval-village/Medieval Village Pack - Dec 2020/Buildings/OBJ/House_1.obj",
+                          "name":  "House_1",
+                          "source":  "quaternius-medieval-village",
+                          "roles":  [
+                                        "residence",
+                                        "manor",
+                                        "shop"
+                                    ]
+                      },
+                      {
+                          "path":  "assets/external/quaternius-medieval-village/Medieval Village Pack - Dec 2020/Buildings/OBJ/House_2.obj",
+                          "name":  "House_2",
+                          "source":  "quaternius-medieval-village",
+                          "roles":  [
+                                        "residence",
+                                        "manor",
+                                        "shop"
+                                    ]
+                      },
+                      {
+                          "path":  "assets/external/quaternius-medieval-village/Medieval Village Pack - Dec 2020/Buildings/OBJ/House_3.obj",
+                          "name":  "House_3",
+                          "source":  "quaternius-medieval-village",
+                          "roles":  [
+                                        "residence",
+                                        "manor",
+                                        "shop"
+                                    ]
+                      },
+                      {
+                          "path":  "assets/external/quaternius-medieval-village/Medieval Village Pack - Dec 2020/Buildings/OBJ/House_4.obj",
+                          "name":  "House_4",
+                          "source":  "quaternius-medieval-village",
+                          "roles":  [
+                                        "residence",
+                                        "manor",
+                                        "shop"
+                                    ]
+                      },
+                      {
+                          "path":  "assets/external/quaternius-medieval-village/Medieval Village Pack - Dec 2020/Buildings/OBJ/Inn.obj",
+                          "name":  "Inn",
+                          "source":  "quaternius-medieval-village",
+                          "roles":  [
+                                        "inn",
+                                        "tavern"
+                                    ]
+                      },
+                      {
+                          "path":  "assets/external/quaternius-medieval-village/Medieval Village Pack - Dec 2020/Buildings/OBJ/Mill.obj",
+                          "name":  "Mill",
+                          "source":  "quaternius-medieval-village",
+                          "roles":  [
+                                        "workshop"
+                                    ]
+                      },
+                      {
+                          "path":  "assets/external/quaternius-medieval-village/Medieval Village Pack - Dec 2020/Buildings/OBJ/Sawmill.obj",
+                          "name":  "Sawmill",
+                          "source":  "quaternius-medieval-village",
+                          "roles":  [
+                                        "workshop"
+                                    ]
+                      },
+                      {
+                          "path":  "assets/external/quaternius-medieval-village/Medieval Village Pack - Dec 2020/Buildings/OBJ/Stable.obj",
+                          "name":  "Stable",
+                          "source":  "quaternius-medieval-village",
+                          "roles":  [
+                                        "stables"
+                                    ]
+                      },
+                      {
+                          "path":  "assets/external/quaternius-medieval-village/Medieval Village Pack - Dec 2020/Props/OBJ/MarketStand_1.obj",
+                          "name":  "MarketStand_1",
+                          "source":  "quaternius-medieval-village",
+                          "roles":  [
+                                        "shop"
+                                    ]
+                      },
+                      {
+                          "path":  "assets/external/quaternius-medieval-village/Medieval Village Pack - Dec 2020/Props/OBJ/MarketStand_2.obj",
+                          "name":  "MarketStand_2",
+                          "source":  "quaternius-medieval-village",
+                          "roles":  [
+                                        "shop"
+                                    ]
+                      },
+                      {
+                          "path":  "assets/external/quaternius-medieval-village/Medieval Village Pack - Dec 2020/Props/OBJ/Sawmill_saw.obj",
+                          "name":  "Sawmill_saw",
+                          "source":  "quaternius-medieval-village",
+                          "roles":  [
+                                        "workshop"
+                                    ]
+                      }
+                  ],
+    "fortifications":  [
+
+                       ],
+    "sources":  [
+                    {
+                        "name":  "Quaternius Stylized Nature MegaKit Standard",
+                        "source":  "https://quaternius.com/packs/stylizednaturemegakit.html",
+                        "download":  "https://opengameart.org/sites/default/files/stylized_nature_megakitstandard.zip",
+                        "sha256":  "298F6732B872E4CF7B30E6E7ABF9641C7F6DC6B326DF37AC089533ED7E3D58C9",
+                        "modelsFound":  68,
+                        "license":  "CC0-1.0"
+                    },
+                    {
+                        "name":  "Quaternius Medieval Village Pack 2020 - edificios completos",
+                        "source":  "https://quaternius.com/packs/medievalvillage.html",
+                        "download":  "https://opengameart.org/sites/default/files/medieval_village_pack_-_dec_2020.zip",
+                        "sha256":  "C38D8632C3C883043809A5DB9B2F47B7033E298AB4BD073BB5C29AD323DF60FC",
+                        "modelsFound":  44,
+                        "license":  "CC0-1.0"
+                    }
+                ],
+    "issues":  [
+                   "Kenney Fantasy Town Kit v2.0: Exceção ao chamar \"OpenRead\" com \"1\" argumento(s): \"O registro Final de Diretório Central não foi localizado.\"",
+                   "Kenney Castle Kit: Exceção ao chamar \"OpenRead\" com \"1\" argumento(s): \"O registro Final de Diretório Central não foi localizado.\""
+               ]
+}

@@ -1,5 +1,7 @@
-import {urbanTerraceHeight,urbanCanalSignedDistance} from './urban-v7-core.js?v=70';
-import {castamorHillHeight,miningRidgeHeight} from './imperial-v12-core.js?v=72';
+import {urbanTerraceHeight,urbanCanalSignedDistance} from './urban-v7-core.js?v=22.0';
+import {castamorHillHeight,miningRidgeHeight} from './imperial-v12-core.js?v=23';
+import {elucitorWaterwaySD,elucitorRidgeHeight,gradedMonumentRoadHeightV22} from './urban-v22-core.js?v=24.0';
+import {elucitorPlatformHeightV24} from './urban-v24-core.js?v=24.0';
 // Silvengard · v44 — geografia local em escala real.
 //
 // O mapa-múndi é grande: 1 unidade do mapa vale 1,5 km (settings.distanceScale). Uma
@@ -301,7 +303,7 @@ export function createField(site){
   const wob=(fbm2(side/420+seed*.51,2.3,seed+17)-.5)*260;
   return Math.abs(along-(site.riverDistM+wob))-site.riverWidthM*.5;
  }
- const shoreAt=(x,z)=>Math.min(coastSD(x,z),riverSD(x,z),urbanCanalSignedDistance(site,x,z));
+ const shoreAt=(x,z)=>Math.min(coastSD(x,z),riverSD(x,z),urbanCanalSignedDistance(site,x,z),elucitorWaterwaySD(site,x,z));
 
  // distância à água com sinal: positiva em terra
  const sdCache={x:NaN,z:NaN,v:0};
@@ -371,6 +373,8 @@ export function createField(site){
   // O leito dos canais de Crild tem profundidade real, independente do mar.
   const canal=urbanCanalSignedDistance(site,x,z);
   if(canal<=0)return -.30-2.3*smooth(0,12,-canal);
+  const imperialChannel=elucitorWaterwaySD(site,x,z);
+  if(imperialChannel<=0)return -.38-2.7*smooth(0,18,-imperialChannel);
   if(sd<=0)return -depthProfile(sd);
   const land=inlandM(x,z);
   const d=sd;
@@ -379,7 +383,8 @@ export function createField(site){
   const base=Math.max(.05,beach*(1-w)+Math.max(land,.3)*w);
   // Relevo físico: patamares reais da Cidade Alta de Elucitor, não só etiquetas.
   const terrace=urbanTerraceHeight(site.urbanTerraces,x,z)*smooth(0,25,d);
-  return base+terrace+castamorHillHeight(site,x,z)+miningRidgeHeight(site,x,z);
+  const natural=base+terrace+elucitorRidgeHeight(site,x,z)+elucitorPlatformHeightV24(site,x,z)+castamorHillHeight(site,x,z)+miningRidgeHeight(site,x,z);
+  return gradedMonumentRoadHeightV22(site,x,z,natural);
  };
  const depthM=(x,z)=>Math.max(0,-heightM(x,z));
 
@@ -401,6 +406,6 @@ export function createField(site){
  }
 
  return {site,heightM,depthM,shoreM,forestAt,waterLevel:0,
-  debug:{inlandM,coastSD,riverSD,urbanCanalSD:(x,z)=>urbanCanalSignedDistance(site,x,z)},
+  debug:{inlandM,coastSD,riverSD,urbanCanalSD:(x,z)=>urbanCanalSignedDistance(site,x,z),elucitorWaterwaySD:(x,z)=>elucitorWaterwaySD(site,x,z)},
   bounds:{near:R*1.35+320,mid:Math.max(3600,R*1.7),far:Math.max(15000,R*3.4)}};
 }
